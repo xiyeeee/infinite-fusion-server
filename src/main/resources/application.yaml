@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:mysql://127.0.0.1:3307/infinite_fusion?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&preserveInstants=true&characterEncoding=UTF-8}
     username: ${DB_USERNAME:infinite_fusion_app}
-    password: ${DB_PASSWORD:infinite_fusion_local}
+    password: ${DB_PASSWORD:local-app-only-infinite-fusion}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:

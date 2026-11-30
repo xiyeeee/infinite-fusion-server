@@ -26,6 +26,8 @@ set +a
 ./mvnw spring-boot:run
 ```
 
+IDEA 直接运行时不会自动读取 `.env`。本地默认用户名/密码与 `.env.example` 一致；如果修改了 `.env` 中的凭据，请在 IDEA Run Configuration 的 Environment variables 中同步设置 `DB_URL`、`DB_USERNAME` 和 `DB_PASSWORD`，或从已加载 `.env` 的终端启动。
+
 如果启用了 Python 实时推理，在本机 `.env` 中填写与 AI 项目相同的 `INFERENCE_API_TOKEN`；也可以在加载 `.env` 后再加载本机保存的推理环境文件。不要把真实 token 提交到仓库。
 
 ## 实时点云生成桥接
