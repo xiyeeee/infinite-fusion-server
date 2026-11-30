@@ -1,5 +1,33 @@
 # infinite-fusion-server
 
+## 本地 MySQL（OrbStack）
+
+项目使用与 FormaSpace 相同的 MySQL 8.4、JPA 和 Flyway 组合。首次启动复制本地配置并启动数据库容器：
+
+```bash
+open -a OrbStack
+docker context use orbstack
+cp .env.example .env
+docker compose up -d --wait
+```
+
+`docker-compose.yml` 将 MySQL 绑定到 `127.0.0.1:3307`，数据保存在 Compose volume `mysql-data` 中。`.env` 已加入 Git 忽略列表。停止数据库但保留数据：
+
+```bash
+docker compose down
+```
+
+确认数据库 healthy 后，在启动 Java 的同一终端加载配置：
+
+```bash
+set -a
+source .env
+set +a
+./mvnw spring-boot:run
+```
+
+如果启用了 Python 实时推理，在本机 `.env` 中填写与 AI 项目相同的 `INFERENCE_API_TOKEN`；也可以在加载 `.env` 后再加载本机保存的推理环境文件。不要把真实 token 提交到仓库。
+
 ## 实时点云生成桥接
 
 Java 服务不持有 AI 服务令牌。浏览器将 PNG/JPEG Data URL（可以是文生图结果）提交给 Java，Java 校验并转换为 Python 推理服务所需的 multipart 请求；实时进度与点云预览通过 Java WebSocket 中继回浏览器。
