@@ -4,7 +4,9 @@ import java.util.Base64;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -57,6 +59,15 @@ public class PointCloudGenerationController {
     @GetMapping("/{taskId}")
     public JsonNode snapshot(@PathVariable UUID taskId) {
         return inferenceClient.snapshot(taskId);
+    }
+
+    @GetMapping("/{taskId}/result")
+    public ResponseEntity<byte[]> result(@PathVariable UUID taskId) {
+        byte[] model = inferenceClient.result(taskId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("model/gltf-binary"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"model.glb\"")
+                .body(model);
     }
 
     @GetMapping(value = "/{taskId}/previews/{version}", produces = MediaType.APPLICATION_JSON_VALUE)

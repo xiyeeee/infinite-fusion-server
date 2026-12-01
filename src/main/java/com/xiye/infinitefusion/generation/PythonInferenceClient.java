@@ -12,10 +12,12 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -43,20 +45,23 @@ public class PythonInferenceClient {
 
     public JsonNode submit(UUID taskId, byte[] image, MediaType contentType) {
         requireConfigured();
-        MultipartBodyBuilder form = new MultipartBodyBuilder();
-        form.part("taskId", taskId.toString());
-        form.part("image", new ByteArrayResource(image) {
+        MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+        form.add("taskId", taskId.toString());
+        HttpHeaders imageHeaders = new HttpHeaders();
+        imageHeaders.setContentType(contentType);
+        ByteArrayResource imageResource = new ByteArrayResource(image) {
             @Override
             public String getFilename() {
                 return contentType.equals(MediaType.IMAGE_PNG) ? "generated.png" : "generated.jpg";
             }
-        }).contentType(contentType);
-        form.part("parameters", "{}").contentType(MediaType.TEXT_PLAIN);
+        };
+        form.add("image", new HttpEntity<>(imageResource, imageHeaders));
+        form.add("parameters", "{}");
         try {
             JsonNode response = restClient.post()
                     .uri("/api/v1/tasks")
                     .contentType(MediaType.MULTIPART_FORM_DATA)
-                    .body(form.build())
+                    .body(form)
                     .retrieve()
                     .body(JsonNode.class);
             if (response == null || !taskId.toString().equals(response.path("taskId").asString())) {
@@ -97,6 +102,25 @@ public class PythonInferenceClient {
             return response;
         } catch (RestClientException exception) {
             throw mapRemoteFailure(exception, "无法读取点云预览");
+        }
+    }
+
+    public byte[] result(UUID taskId) {
+        requireConfigured();
+        try {
+            byte[] result = restClient.get()
+                    .uri("/api/v1/tasks/{taskId}/result", taskId)
+                    .retrieve()
+                    .body(byte[].class);
+            if (result == null || result.length == 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "推理服务未返回 3D 模型");
+            }
+            if (result.length > properties.getMaxModelBytes()) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "3D 模型超过服务允许的大小");
+            }
+            return result;
+        } catch (RestClientException exception) {
+            throw mapRemoteFailure(exception, "无法读取 3D 模型");
         }
     }
 
@@ -174,6 +198,9 @@ public class PythonInferenceClient {
     private ResponseStatusException mapRemoteFailure(RestClientException exception, String message) {
         if (exception instanceof RestClientResponseException responseException) {
             HttpStatusCode status = responseException.getStatusCode();
+            if (status.value() == HttpStatus.PAYMENT_REQUIRED.value()) {
+                return new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "图像生成服务余额不足或当前模型未授权");
+            }
             if (status.value() == HttpStatus.SERVICE_UNAVAILABLE.value()) {
                 return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI 推理能力尚未配置或暂不可用");
             }

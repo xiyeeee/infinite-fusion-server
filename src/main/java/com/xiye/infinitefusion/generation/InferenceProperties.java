@@ -9,6 +9,7 @@ public class InferenceProperties {
     private String baseUrl = "http://127.0.0.1:8001";
     private String token = "";
     private long maxImageBytes = 10 * 1024 * 1024;
+    private long maxModelBytes = 100 * 1024 * 1024;
     private List<String> allowedOrigins = new ArrayList<>(List.of("http://localhost:5173", "http://127.0.0.1:5173"));
 
     public String getBaseUrl() {
@@ -33,6 +34,14 @@ public class InferenceProperties {
 
     public void setMaxImageBytes(long maxImageBytes) {
         this.maxImageBytes = maxImageBytes;
+    }
+
+    public long getMaxModelBytes() {
+        return maxModelBytes;
+    }
+
+    public void setMaxModelBytes(long maxModelBytes) {
+        this.maxModelBytes = maxModelBytes;
     }
 
     public List<String> getAllowedOrigins() {
