@@ -81,6 +81,27 @@ class InfiniteFusionServerApplicationTests {
     }
 
     @Test
+    void fusionRequiresAuthenticationAndValidSelection() throws Exception {
+        HttpResponse<String> anonymous = post("/api/generation/fusions",
+                "{\"taskIds\":[\"" + UUID.randomUUID() + "\",\"" + UUID.randomUUID() + "\"]}", null);
+        assertEquals(401, anonymous.statusCode());
+
+        String token = login();
+        HttpResponse<String> tooFew = post("/api/generation/fusions",
+                "{\"taskIds\":[\"" + UUID.randomUUID() + "\"]}", token);
+        assertEquals(400, tooFew.statusCode());
+
+        String repeated = UUID.randomUUID().toString();
+        HttpResponse<String> duplicate = post("/api/generation/fusions",
+                "{\"taskIds\":[\"" + repeated + "\",\"" + repeated + "\"]}", token);
+        assertEquals(400, duplicate.statusCode());
+
+        HttpResponse<String> missingModel = post("/api/generation/fusions",
+                "{\"taskIds\":[\"" + UUID.randomUUID() + "\",\"" + UUID.randomUUID() + "\"]}", token);
+        assertEquals(404, missingModel.statusCode());
+    }
+
+    @Test
     void downloadsFinalGlbFromPythonInference() throws Exception {
         UUID taskId = UUID.randomUUID();
         byte[] glb = new byte[]{0x67, 0x6c, 0x54, 0x46, 1, 2, 3};

@@ -5,6 +5,7 @@ import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -139,6 +140,26 @@ public class PythonInferenceClient {
             return response;
         } catch (RestClientException exception) {
             throw mapRemoteFailure(exception, "无法生成概念图");
+        }
+    }
+
+    /** 让融合 Agent 把多个物品描述融合成一条新的创作提示词。 */
+    public JsonNode fusePrompt(List<String> items) {
+        requireConfigured();
+        try {
+            JsonNode response = restClient.post()
+                    .uri("/api/v1/fusions/prompt")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("items", items))
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (response == null || !response.path("prompt").isString()
+                    || response.path("prompt").asString().isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "融合服务返回了无效提示词");
+            }
+            return response;
+        } catch (RestClientException exception) {
+            throw mapRemoteFailure(exception, "无法生成融合提示词");
         }
     }
 

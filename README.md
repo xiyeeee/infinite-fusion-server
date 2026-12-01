@@ -42,6 +42,7 @@ Java 服务不持有 AI 服务令牌。浏览器将 PNG/JPEG Data URL（可以�
 |---|---|
 | 文生图概念图 | `POST /api/generation/images`，JSON `{ "prompt": "..." }` |
 | 创建推理任务 | `POST /api/generation/tasks`，JSON `{ "prompt": "...", "generatedImageDataUrl": "data:image/png;base64,..." }` |
+| 融合创作 | `POST /api/generation/fusions`，JSON `{ "taskIds": ["<id>", "<id>"] }`，接收 2~3 个已完成模型 |
 | 模型记录 | `GET /api/generation/tasks` |
 | 概念图 | `GET /api/generation/tasks/{taskId}/concept` |
 | 查询任务快照 | `GET /api/generation/tasks/{taskId}` |
@@ -51,6 +52,8 @@ Java 服务不持有 AI 服务令牌。浏览器将 PNG/JPEG Data URL（可以�
 
 浏览器只接收概念图、事件和点云，不接触 Python Token 或图像服务 API Key。`preview_ready` 事件携带 Python 推理过程中真实解码的中间点云；前端会将点云逐步呈现在三维融合场景中。断线后浏览器重新订阅，Python 会先发送任务快照，前端据此恢复最新点云。
 
+融合接口会先校验所选模型都属于当前用户，再交给 Python 融合 Agent 生成一条新提示词，随后自动调用文生图并创建图生 3D 任务；返回结构与普通创建任务一致，另外带上融合后的 `prompt`。前端复用同一 WebSocket 事件流展示融合模型的进度。
+
 ## 配置
 
 - `INFERENCE_API_BASE_URL`：Python 推理服务地址，默认 `http://127.0.0.1:8001`。
@@ -59,6 +62,7 @@ Java 服务不持有 AI 服务令牌。浏览器将 PNG/JPEG Data URL（可以�
 - `AUTH_JWT_SECRET`：JWT 签名密钥，必须通过 `.env` 或环境变量提供，不提交仓库。
 - `FILE_STORAGE_ROOT`：概念图和 GLB 的本地存储目录，默认 `~/.infinite-fusion/storage`。
 - Python AI `.env` 中的 `ZHIPU_API_KEY`：CogView-3-Flash 文生图密钥；不能放入前端或 Java 配置。
+- Python AI `.env` 中的 `ZHIPU_TEXT_MODEL`：融合提示词 Agent 使用的对话模型，默认 `glm-4-flash`。
 - `INFINITE_FUSION_WEB_ORIGIN` / `INFINITE_FUSION_WEB_ORIGIN_ALT`：允许的前端来源，默认为 Vite 本地地址。
 
 前端 Vite 开发服务器会将 `/api` 和 `/ws` 代理到 `127.0.0.1:8080`。部署时需要在 Web 反向代理中配置同样的 HTTP/WebSocket 转发。数据库使用 MySQL 8.4。
