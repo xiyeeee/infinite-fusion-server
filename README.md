@@ -17,16 +17,13 @@ docker compose up -d --wait
 docker compose down
 ```
 
-确认数据库 healthy 后，在启动 Java 的同一终端加载配置：
+确认数据库 healthy 后，从项目目录启动 Java。Spring Boot 会自动导入项目根目录的 `.env`，IDEA 运行配置的 Working directory 也应指向 `infinite-fusion-server`：
 
 ```bash
-set -a
-source .env
-set +a
 ./mvnw spring-boot:run
 ```
 
-IDEA 直接运行时不会自动读取 `.env`。本地默认用户名/密码与 `.env.example` 一致；如果修改了 `.env` 中的凭据，请在 IDEA Run Configuration 的 Environment variables 中同步设置 `DB_URL`、`DB_USERNAME` 和 `DB_PASSWORD`，或从已加载 `.env` 的终端启动。
+本地默认用户名/密码与 `.env.example` 一致；如果修改了 `.env` 中的数据库凭据，请保持 Compose 与 Spring 两端的用户名和密码一致。
 
 如果启用了 Python 实时推理，在本机 `.env` 中填写与 AI 项目相同的 `INFERENCE_API_TOKEN`；也可以在加载 `.env` 后再加载本机保存的推理环境文件。不要把真实 token 提交到仓库。
 
