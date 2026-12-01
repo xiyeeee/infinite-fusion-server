@@ -14,18 +14,20 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 
-@SpringBootTest(
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "spring.autoconfigure.exclude="
-                + "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,"
-                + "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,"
-                + "org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
 class InfiniteFusionServerApplicationTests {
+    private static final Pattern TOKEN = Pattern.compile("\"token\":\"([^\"]+)\"");
+    private final HttpClient http = HttpClient.newHttpClient();
+
     @LocalServerPort
     private int port;
 
@@ -34,26 +36,47 @@ class InfiniteFusionServerApplicationTests {
     }
 
     @Test
-    void rejectsRequestWithoutGeneratedImage() throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/generation/tasks"))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString("{\"generatedImageDataUrl\":\"invalid\"}"))
-                .build();
+    void emailLoginAutoRegistersThenReusesAccount() throws Exception {
+        String email = "alice-" + UUID.randomUUID() + "@example.com";
+        String body = "{\"email\":\"" + email + "\",\"password\":\"secret123\"}";
 
-        HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> first = post("/api/auth/email", body, null);
+        assertEquals(200, first.statusCode());
+        assertTrue(first.body().contains("\"created\":true"));
+        assertTrue(first.body().contains("\"username\":\"alice_"));
+        String token = token(first.body());
 
-        assertEquals(400, response.statusCode());
+        HttpResponse<String> second = post("/api/auth/email", body, null);
+        assertEquals(200, second.statusCode());
+        assertTrue(second.body().contains("\"created\":false"));
+
+        HttpResponse<String> wrongPassword = post("/api/auth/email",
+                "{\"email\":\"" + email + "\",\"password\":\"wrong-password\"}", null);
+        assertEquals(401, wrongPassword.statusCode());
+
+        HttpResponse<String> me = get("/api/auth/me", token);
+        assertEquals(200, me.statusCode());
+        assertTrue(me.body().contains(email));
+    }
+
+    @Test
+    void generationRequiresAuthenticationAndRejectsInvalidBody() throws Exception {
+        HttpResponse<String> anonymous = get("/api/generation/tasks", null);
+        assertEquals(401, anonymous.statusCode());
+
+        String token = login();
+        HttpResponse<String> authorized = get("/api/generation/tasks", token);
+        assertEquals(200, authorized.statusCode());
+        assertEquals("[]", authorized.body());
+
+        HttpResponse<String> invalid = post("/api/generation/tasks", "{\"generatedImageDataUrl\":\"invalid\"}", token);
+        assertEquals(400, invalid.statusCode());
     }
 
     @Test
     void rejectsBlankTextToImagePrompt() throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/generation/images"))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString("{\"prompt\":\"   \"}"))
-                .build();
-
-        HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
-
+        String token = login();
+        HttpResponse<String> response = post("/api/generation/images", "{\"prompt\":\"   \"}", token);
         assertEquals(400, response.statusCode());
     }
 
@@ -73,13 +96,8 @@ class InfiniteFusionServerApplicationTests {
         pythonStub.start();
 
         try {
-            InferenceProperties properties = new InferenceProperties();
-            properties.setBaseUrl("http://127.0.0.1:" + pythonStub.getAddress().getPort());
-            properties.setToken("test-inference-token");
-            PythonInferenceClient inferenceClient = new PythonInferenceClient(properties);
-
+            PythonInferenceClient inferenceClient = client(pythonStub);
             byte[] result = inferenceClient.result(taskId);
-
             assertEquals("Bearer test-inference-token", authorization.get());
             assertTrue(java.util.Arrays.equals(glb, result));
         } finally {
@@ -108,11 +126,7 @@ class InfiniteFusionServerApplicationTests {
         pythonStub.start();
 
         try {
-            InferenceProperties properties = new InferenceProperties();
-            properties.setBaseUrl("http://127.0.0.1:" + pythonStub.getAddress().getPort());
-            properties.setToken("test-inference-token");
-            PythonInferenceClient inferenceClient = new PythonInferenceClient(properties);
-
+            PythonInferenceClient inferenceClient = client(pythonStub);
             inferenceClient.submit(taskId, new byte[]{1, 2, 3}, MediaType.IMAGE_PNG);
 
             assertEquals("Bearer test-inference-token", authorization.get());
@@ -126,4 +140,42 @@ class InfiniteFusionServerApplicationTests {
         }
     }
 
+    private PythonInferenceClient client(HttpServer stub) {
+        InferenceProperties properties = new InferenceProperties();
+        properties.setBaseUrl("http://127.0.0.1:" + stub.getAddress().getPort());
+        properties.setToken("test-inference-token");
+        return new PythonInferenceClient(properties);
+    }
+
+    private String login() throws Exception {
+        String email = "user-" + UUID.randomUUID() + "@example.com";
+        HttpResponse<String> response = post("/api/auth/email",
+                "{\"email\":\"" + email + "\",\"password\":\"secret123\"}", null);
+        assertEquals(200, response.statusCode());
+        return token(response.body());
+    }
+
+    private String token(String body) {
+        Matcher matcher = TOKEN.matcher(body);
+        assertTrue(matcher.find(), "登录响应缺少 token");
+        return matcher.group(1);
+    }
+
+    private HttpResponse<String> post(String path, String body, String token) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(String path, String token) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).GET();
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
 }

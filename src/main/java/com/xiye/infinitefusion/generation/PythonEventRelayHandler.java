@@ -18,18 +18,23 @@ import tools.jackson.databind.ObjectMapper;
 public class PythonEventRelayHandler extends TextWebSocketHandler {
     private final PythonInferenceClient inferenceClient;
     private final ObjectMapper json;
+    private final GenerationTaskRepository tasks;
     private final ConcurrentMap<String, Relay> relays = new ConcurrentHashMap<>();
 
-    public PythonEventRelayHandler(PythonInferenceClient inferenceClient, ObjectMapper json) {
+    public PythonEventRelayHandler(PythonInferenceClient inferenceClient, ObjectMapper json,
+            GenerationTaskRepository tasks) {
         this.inferenceClient = inferenceClient;
         this.json = json;
+        this.tasks = tasks;
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession browser) {
         UUID taskId = taskId(browser.getUri());
-        if (taskId == null) {
-            close(browser, CloseStatus.BAD_DATA);
+        Object userId = browser.getAttributes().get("userId");
+        if (taskId == null || !(userId instanceof Long ownerId)
+                || tasks.findByPublicIdAndUserId(taskId.toString(), ownerId).isEmpty()) {
+            close(browser, new CloseStatus(4403, "task not found"));
             return;
         }
         Relay relay = new Relay(browser, taskId.toString());

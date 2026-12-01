@@ -16,6 +16,14 @@ spring:
     locations: classpath:db/migration
 
 infinite-fusion:
+  auth:
+    secret: ${AUTH_JWT_SECRET:}
+    issuer: ${AUTH_JWT_ISSUER:infinite-fusion-server}
+    audience: ${AUTH_JWT_AUDIENCE:infinite-fusion-web}
+    access-token-ttl-seconds: ${AUTH_JWT_TTL_SECONDS:2592000}
+  storage:
+    root: ${FILE_STORAGE_ROOT:${user.home}/.infinite-fusion/storage}
+    max-file-bytes: ${FILE_STORAGE_MAX_BYTES:134217728}
   inference:
     base-url: ${INFERENCE_API_BASE_URL:http://127.0.0.1:8001}
     token: ${INFERENCE_API_TOKEN:}

@@ -27,6 +27,13 @@ docker compose down
 
 如果启用了 Python 实时推理，在本机 `.env` 中填写与 AI 项目相同的 `INFERENCE_API_TOKEN`；也可以在加载 `.env` 后再加载本机保存的推理环境文件。不要把真实 token 提交到仓库。
 
+## 邮箱登录与用户隔离
+
+- `POST /api/auth/email`：JSON `{ "email": "...", "password": "..." }`。邮箱不存在时自动注册并登录；已存在时校验密码。用户名默认为邮箱前缀，不做邮箱验证码。
+- `GET /api/auth/me`：返回当前用户。
+- 除登录和健康检查外，所有接口都需要 `Authorization: Bearer <token>`。
+- 每个用户只能访问自己的生成任务、概念图和模型。
+
 ## 实时点云生成桥接
 
 Java 服务不持有 AI 服务令牌。浏览器将 PNG/JPEG Data URL（可以是文生图结果）提交给 Java，Java 校验并转换为 Python 推理服务所需的 multipart 请求；实时进度与点云预览通过 Java WebSocket 中继回浏览器。
@@ -34,7 +41,9 @@ Java 服务不持有 AI 服务令牌。浏览器将 PNG/JPEG Data URL（可以�
 | 功能 | 接口 |
 |---|---|
 | 文生图概念图 | `POST /api/generation/images`，JSON `{ "prompt": "..." }` |
-| 创建推理任务 | `POST /api/generation/tasks`，JSON `{ "generatedImageDataUrl": "data:image/png;base64,..." }` |
+| 创建推理任务 | `POST /api/generation/tasks`，JSON `{ "prompt": "...", "generatedImageDataUrl": "data:image/png;base64,..." }` |
+| 模型记录 | `GET /api/generation/tasks` |
+| 概念图 | `GET /api/generation/tasks/{taskId}/concept` |
 | 查询任务快照 | `GET /api/generation/tasks/{taskId}` |
 | 恢复点云版本 | `GET /api/generation/tasks/{taskId}/previews/{version}` |
 | 下载最终模型 | `GET /api/generation/tasks/{taskId}/result`（GLB） |
@@ -47,7 +56,9 @@ Java 服务不持有 AI 服务令牌。浏览器将 PNG/JPEG Data URL（可以�
 - `INFERENCE_API_BASE_URL`：Python 推理服务地址，默认 `http://127.0.0.1:8001`。
 - `INFERENCE_API_TOKEN`：Python 推理服务 Bearer Token，必须通过环境变量提供，不提交到仓库。
 - `INFERENCE_MAX_IMAGE_BYTES`：生成图片大小上限，默认 10 MiB。
+- `AUTH_JWT_SECRET`：JWT 签名密钥，必须通过 `.env` 或环境变量提供，不提交仓库。
+- `FILE_STORAGE_ROOT`：概念图和 GLB 的本地存储目录，默认 `~/.infinite-fusion/storage`。
 - Python AI `.env` 中的 `ZHIPU_API_KEY`：CogView-3-Flash 文生图密钥；不能放入前端或 Java 配置。
 - `INFINITE_FUSION_WEB_ORIGIN` / `INFINITE_FUSION_WEB_ORIGIN_ALT`：允许的前端来源，默认为 Vite 本地地址。
 
-前端 Vite 开发服务器会将 `/api` 和 `/ws` 代理到 `127.0.0.1:8080`。部署时需要在 Web 反向代理中配置同样的 HTTP/WebSocket 转发。Spring 服务还需按项目数据库配置提供 PostgreSQL。
+前端 Vite 开发服务器会将 `/api` 和 `/ws` 代理到 `127.0.0.1:8080`。部署时需要在 Web 反向代理中配置同样的 HTTP/WebSocket 转发。数据库使用 MySQL 8.4。
