@@ -62,7 +62,7 @@ Java 服务不持有 AI 服务令牌。浏览器将 PNG/JPEG Data URL（可以�
 - `AUTH_JWT_SECRET`：JWT 签名密钥，必须通过 `.env` 或环境变量提供，不提交仓库。
 - `FILE_STORAGE_ROOT`：概念图和 GLB 的本地存储目录，默认 `~/.infinite-fusion/storage`。
 - Python AI `.env` 中的 `ZHIPU_API_KEY`：CogView-3-Flash 文生图密钥；不能放入前端或 Java 配置。
-- Python AI `.env` 中的 `ZHIPU_TEXT_MODEL`：融合提示词 Agent 使用的对话模型，默认 `glm-4-flash`。
+- Python AI `.env` 中的 `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_AGENT_MODEL`：OpenCode Go 套餐的融合提示词模型，默认 `https://opencode.ai/inference/go/openai/v1` + `deepseek-v4.1-flash`。
 - `INFINITE_FUSION_WEB_ORIGIN` / `INFINITE_FUSION_WEB_ORIGIN_ALT`：允许的前端来源，默认为 Vite 本地地址。
 
 前端 Vite 开发服务器会将 `/api` 和 `/ws` 代理到 `127.0.0.1:8080`。部署时需要在 Web 反向代理中配置同样的 HTTP/WebSocket 转发。数据库使用 MySQL 8.4。

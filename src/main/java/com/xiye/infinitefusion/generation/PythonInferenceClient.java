@@ -223,7 +223,7 @@ public class PythonInferenceClient {
                 return new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "图像生成服务余额不足或当前模型未授权");
             }
             if (status.value() == HttpStatus.SERVICE_UNAVAILABLE.value()) {
-                return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI 推理能力尚未配置或暂不可用");
+                return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI 推理服务尚未就绪或暂不可用，请稍后重试");
             }
             if (status.is4xxClientError() && status.value() != 401 && status.value() != 403) {
                 return new ResponseStatusException(status, message);
