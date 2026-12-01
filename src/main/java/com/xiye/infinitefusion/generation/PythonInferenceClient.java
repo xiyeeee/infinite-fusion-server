@@ -5,6 +5,7 @@ import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -99,6 +100,24 @@ public class PythonInferenceClient {
         }
     }
 
+    public JsonNode generateImage(String prompt) {
+        requireConfigured();
+        try {
+            JsonNode response = restClient.post()
+                    .uri("/api/v1/images/generate")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("prompt", prompt))
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (response == null || !response.path("imageDataUrl").isString()) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "文生图服务返回了无效图像");
+            }
+            return response;
+        } catch (RestClientException exception) {
+            throw mapRemoteFailure(exception, "无法生成概念图");
+        }
+    }
+
     public CompletableFuture<WebSocket> subscribe(UUID taskId, Consumer<String> onText, Consumer<Throwable> onFailure,
             IntConsumer onClosed) {
         requireConfigured();
@@ -155,6 +174,9 @@ public class PythonInferenceClient {
     private ResponseStatusException mapRemoteFailure(RestClientException exception, String message) {
         if (exception instanceof RestClientResponseException responseException) {
             HttpStatusCode status = responseException.getStatusCode();
+            if (status.value() == HttpStatus.SERVICE_UNAVAILABLE.value()) {
+                return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI 推理能力尚未配置或暂不可用");
+            }
             if (status.is4xxClientError() && status.value() != 401 && status.value() != 403) {
                 return new ResponseStatusException(status, message);
             }

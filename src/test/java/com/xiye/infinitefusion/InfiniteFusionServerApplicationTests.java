@@ -36,4 +36,16 @@ class InfiniteFusionServerApplicationTests {
         assertEquals(400, response.statusCode());
     }
 
+    @Test
+    void rejectsBlankTextToImagePrompt() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/generation/images"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"prompt\":\"   \"}"))
+                .build();
+
+        HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(400, response.statusCode());
+    }
+
 }
