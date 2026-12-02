@@ -163,6 +163,26 @@ public class PythonInferenceClient {
         }
     }
 
+    /** 让动效 Agent 根据模型描述生成前端可执行的动效方案。 */
+    public JsonNode planAnimation(String prompt) {
+        requireConfigured();
+        try {
+            JsonNode response = restClient.post()
+                    .uri("/api/v1/animations/plan")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("prompt", prompt))
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (response == null || !response.path("effects").isArray()
+                    || response.path("effects").size() == 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "动效服务返回了无效方案");
+            }
+            return response;
+        } catch (RestClientException exception) {
+            throw mapRemoteFailure(exception, "无法生成动效方案");
+        }
+    }
+
     public CompletableFuture<WebSocket> subscribe(UUID taskId, Consumer<String> onText, Consumer<Throwable> onFailure,
             IntConsumer onClosed) {
         requireConfigured();

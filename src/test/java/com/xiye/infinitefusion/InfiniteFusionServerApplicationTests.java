@@ -74,6 +74,17 @@ class InfiniteFusionServerApplicationTests {
     }
 
     @Test
+    void animationPlanRequiresAuthenticationAndOwnedTask() throws Exception {
+        UUID taskId = UUID.randomUUID();
+        HttpResponse<String> anonymous = get("/api/generation/tasks/" + taskId + "/animation", null);
+        assertEquals(401, anonymous.statusCode());
+
+        String token = login();
+        HttpResponse<String> missing = get("/api/generation/tasks/" + taskId + "/animation", token);
+        assertEquals(404, missing.statusCode());
+    }
+
+    @Test
     void rejectsBlankTextToImagePrompt() throws Exception {
         String token = login();
         HttpResponse<String> response = post("/api/generation/images", "{\"prompt\":\"   \"}", token);

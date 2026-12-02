@@ -110,6 +110,13 @@ public class PointCloudGenerationController {
         return inferenceClient.preview(taskId, version);
     }
 
+    /** 根据任务描述生成动效方案；方案由 Python Agent 选择，前端只负责播放。 */
+    @GetMapping(value = "/{taskId}/animation", produces = MediaType.APPLICATION_JSON_VALUE)
+    public JsonNode animation(@PathVariable UUID taskId) {
+        GenerationTaskEntity task = requireTask(taskId);
+        return inferenceClient.planAnimation(task.getPrompt());
+    }
+
     private GenerationTaskEntity requireTask(UUID taskId) {
         long userId = currentUser.id();
         return tasks.findByPublicIdAndUserId(taskId.toString(), userId)
